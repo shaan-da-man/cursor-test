@@ -26,9 +26,66 @@
       gap: 20px;
     }
 
+    .game-wrapper {
+      position: relative;
+    }
+
     canvas {
       display: block;
       border: 2px solid #2a2a3e;
+      outline: none;
+    }
+
+    canvas:focus {
+      border-color: #444466;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: rgba(26, 26, 46, 0.88);
+      color: #fff;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay-title {
+      font-size: 24px;
+      font-weight: 700;
+      color: #ff6b6b;
+    }
+
+    .overlay-score {
+      font-size: 14px;
+      color: #aaa;
+    }
+
+    .restart-btn {
+      margin-top: 4px;
+      padding: 10px 24px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #1a1a2e;
+      background: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .restart-btn:hover {
+      background: #e0e0e0;
+    }
+
+    .overlay-hint {
+      font-size: 12px;
+      color: #888;
     }
 
     .stats {
@@ -64,22 +121,19 @@
       text-align: center;
       line-height: 1.6;
     }
-
-    .game-over {
-      font-size: 18px;
-      color: #fff;
-      text-align: center;
-      min-height: 24px;
-    }
-
-    .game-over.active {
-      color: #ff6b6b;
-    }
   </style>
 </head>
-<body tabindex="0">
+<body>
   <div class="game-area">
-    <canvas id="game" width="300" height="600"></canvas>
+    <div class="game-wrapper">
+      <canvas id="game" width="300" height="600" tabindex="0"></canvas>
+      <div id="overlay" class="overlay hidden">
+        <div class="overlay-title">Game Over</div>
+        <div id="finalScore" class="overlay-score"></div>
+        <button id="restartBtn" class="restart-btn" type="button">Play Again</button>
+        <div class="overlay-hint">or press R / Enter</div>
+      </div>
+    </div>
     <div class="stats">
       <div class="stat">
         <span class="stat-label">Score</span>
@@ -95,7 +149,6 @@
       </div>
     </div>
   </div>
-  <div id="gameOver" class="game-over"></div>
   <div class="hints">
     ← → Move &nbsp;|&nbsp; ↓ Soft Drop &nbsp;|&nbsp; ↑ Rotate &nbsp;|&nbsp; Space Hard Drop<br>
     R or Enter to restart
@@ -130,7 +183,9 @@
 
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
-    const gameOverEl = document.getElementById('gameOver');
+    const overlayEl = document.getElementById('overlay');
+    const finalScoreEl = document.getElementById('finalScore');
+    const restartBtn = document.getElementById('restartBtn');
     const scoreEl = document.getElementById('score');
     const linesEl = document.getElementById('lines');
     const levelEl = document.getElementById('level');
@@ -223,13 +278,26 @@
       levelEl.textContent = level;
     }
 
+    function focusGame() {
+      canvas.focus();
+    }
+
+    function showGameOver() {
+      finalScoreEl.textContent = `Final score: ${score}`;
+      overlayEl.classList.remove('hidden');
+      restartBtn.focus();
+    }
+
+    function hideGameOver() {
+      overlayEl.classList.add('hidden');
+      focusGame();
+    }
+
     function spawnPiece() {
       current = randomPiece();
       if (collides(current)) {
         gameOver = true;
-        gameOverEl.textContent = 'Game Over — press R or Enter to restart';
-        gameOverEl.classList.add('active');
-        document.body.focus();
+        showGameOver();
       }
     }
 
@@ -355,7 +423,13 @@
     }
 
     function isRestartKey(e) {
-      return e.code === 'KeyR' || e.code === 'Enter' || e.code === 'NumpadEnter';
+      const key = e.key;
+      return key === 'Enter' ||
+        key === 'r' ||
+        key === 'R' ||
+        e.code === 'KeyR' ||
+        e.code === 'Enter' ||
+        e.code === 'NumpadEnter';
     }
 
     function restart() {
@@ -366,24 +440,23 @@
       level = 1;
       dropTimer = 0;
       lastTime = performance.now();
-      gameOverEl.textContent = '';
-      gameOverEl.classList.remove('active');
+      hideGameOver();
       updateStats();
       spawnPiece();
-      document.body.focus();
     }
 
-    window.addEventListener('keydown', (e) => {
-      if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', ' '].includes(e.key)) {
-        e.preventDefault();
-      }
-
+    function handleKeydown(e) {
       if (gameOver) {
         if (isRestartKey(e)) {
           e.preventDefault();
+          e.stopPropagation();
           restart();
         }
         return;
+      }
+
+      if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', ' '].includes(e.key)) {
+        e.preventDefault();
       }
 
       switch (e.key) {
@@ -404,11 +477,13 @@
           dropTimer = 0;
           break;
       }
-    });
+    }
 
-    document.body.addEventListener('click', () => document.body.focus());
+    restartBtn.addEventListener('click', restart);
+    canvas.addEventListener('click', focusGame);
+    document.addEventListener('keydown', handleKeydown, true);
+
     restart();
-    document.body.focus();
     requestAnimationFrame(gameLoop);
   </script>
 </body>
