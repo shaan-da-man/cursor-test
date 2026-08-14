@@ -151,7 +151,7 @@
   </div>
   <div class="hints">
     ← → Move &nbsp;|&nbsp; ↓ Soft Drop &nbsp;|&nbsp; ↑ Rotate &nbsp;|&nbsp; Space Hard Drop<br>
-    R or Enter to restart
+    R or Enter to restart anytime
   </div>
 
   <script>
@@ -423,13 +423,10 @@
     }
 
     function isRestartKey(e) {
+      // Don't steal browser shortcuts (Cmd/Ctrl+R refresh, etc.)
+      if (e.ctrlKey || e.metaKey || e.altKey) return false;
       const key = e.key;
-      return key === 'Enter' ||
-        key === 'r' ||
-        key === 'R' ||
-        e.code === 'KeyR' ||
-        e.code === 'Enter' ||
-        e.code === 'NumpadEnter';
+      return key === 'Enter' || key === 'r' || key === 'R';
     }
 
     function restart() {
@@ -446,11 +443,18 @@
     }
 
     function handleKeydown(e) {
+      if (isRestartKey(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+        restart();
+        return;
+      }
+
       if (gameOver) {
-        if (isRestartKey(e)) {
+        // Keep Space from activating the focused Play Again button
+        if (e.key === ' ') {
           e.preventDefault();
           e.stopPropagation();
-          restart();
         }
         return;
       }
@@ -473,6 +477,7 @@
           tryRotate();
           break;
         case ' ':
+          if (e.repeat) break;
           hardDrop();
           dropTimer = 0;
           break;
