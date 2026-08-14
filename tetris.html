@@ -115,6 +115,36 @@
       color: #fff;
     }
 
+    .recent {
+      margin-top: 8px;
+      padding-top: 16px;
+      border-top: 1px solid #2a2a3e;
+    }
+
+    .recent-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .recent-list li {
+      font-size: 14px;
+      color: #ccc;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .recent-empty {
+      margin-top: 8px;
+      color: #666;
+      font-size: 13px;
+    }
+
+    .recent-empty.hidden {
+      display: none;
+    }
+
     .hints {
       font-size: 13px;
       color: #888;
@@ -146,6 +176,11 @@
       <div class="stat">
         <span class="stat-label">Level</span>
         <span id="level" class="stat-value">1</span>
+      </div>
+      <div class="recent">
+        <span class="stat-label">Recent</span>
+        <p id="recentEmpty" class="recent-empty">No games yet</p>
+        <ol id="recentScores" class="recent-list" hidden></ol>
       </div>
     </div>
   </div>
@@ -189,10 +224,14 @@
     const scoreEl = document.getElementById('score');
     const linesEl = document.getElementById('lines');
     const levelEl = document.getElementById('level');
+    const recentScoresEl = document.getElementById('recentScores');
+    const recentEmptyEl = document.getElementById('recentEmpty');
 
     const BASE_DROP_INTERVAL = 800;
     const LINES_PER_LEVEL = 10;
     const LINE_SCORES = [0, 100, 300, 500, 800];
+    const RECENT_SCORES_KEY = 'tetris.recentScores';
+    const MAX_RECENT_SCORES = 5;
 
     let board;
     let current;
@@ -278,11 +317,64 @@
       levelEl.textContent = level;
     }
 
+    function loadRecentScores() {
+      try {
+        const raw = localStorage.getItem(RECENT_SCORES_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(parsed)) return [];
+        return parsed
+          .filter(entry => entry && Number.isFinite(entry.score))
+          .slice(0, MAX_RECENT_SCORES);
+      } catch {
+        return [];
+      }
+    }
+
+    function saveRecentScores(scores) {
+      try {
+        localStorage.setItem(RECENT_SCORES_KEY, JSON.stringify(scores));
+        return true;
+      } catch {
+        // Ignore quota / private-mode failures
+        return false;
+      }
+    }
+
+    function recordRecentScore(finalScore) {
+      if (!Number.isFinite(finalScore)) return;
+      const scores = loadRecentScores();
+      scores.unshift({ score: finalScore, at: Date.now() });
+      const next = scores.slice(0, MAX_RECENT_SCORES);
+      saveRecentScores(next);
+      // Always render the in-memory list so a failed write still shows this score
+      renderRecentScores(next);
+    }
+
+    function renderRecentScores(scores = loadRecentScores()) {
+      recentScoresEl.replaceChildren();
+
+      if (scores.length === 0) {
+        recentEmptyEl.classList.remove('hidden');
+        recentScoresEl.hidden = true;
+        return;
+      }
+
+      recentEmptyEl.classList.add('hidden');
+      recentScoresEl.hidden = false;
+
+      for (const entry of scores) {
+        const item = document.createElement('li');
+        item.textContent = entry.score.toLocaleString();
+        recentScoresEl.appendChild(item);
+      }
+    }
+
     function focusGame() {
       canvas.focus();
     }
 
     function showGameOver() {
+      recordRecentScore(score);
       finalScoreEl.textContent = `Final score: ${score}`;
       overlayEl.classList.remove('hidden');
       restartBtn.focus();
@@ -488,6 +580,7 @@
     canvas.addEventListener('click', focusGame);
     document.addEventListener('keydown', handleKeydown, true);
 
+    renderRecentScores();
     restart();
     requestAnimationFrame(gameLoop);
   </script>
